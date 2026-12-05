@@ -24,5 +24,12 @@ async function decode(p,password){let data=p.payload;if(p.header[5]&1){const sal
  const bad={header:plain.header.slice(),payload:plain.payload.slice()};bad.payload[0]^=1;
  let checksumFailed=false;try{await decode(bad,"");}catch(e){checksumFailed=true;}assert(checksumFailed,"corruption must fail checksum");
  const v=new DataView(plain.header.buffer);assert.equal(v.getUint16(6),80);assert.equal(Number(v.getBigUint64(8)),plain.payload.length);
- console.log("PASS: plain round-trip, AES-GCM round-trip, wrong-password rejection, checksum corruption detection, header length/payload length.");
+ // Mirror the app's RGB-in-RGBA canvas layout, including a partial final pixel.
+ const stream=new Uint8Array(plain.header.length+plain.payload.length);stream.set(plain.header);stream.set(plain.payload,plain.header.length);
+ const rgba=new Uint8Array(Math.ceil(stream.length/3)*4);
+ for(let i=0,j=0;i<stream.length;i+=3,j+=4){rgba[j]=stream[i];rgba[j+1]=stream[i+1]??0;rgba[j+2]=stream[i+2]??0;rgba[j+3]=255;}
+ const unpacked=new Uint8Array(stream.length);
+ for(let i=0;i<unpacked.length;i++){const pixel=Math.floor(i/3),channel=i%3;unpacked[i]=rgba[pixel*4+channel];}
+ assert.deepStrictEqual([...unpacked],[...stream],"RGB pixel stream must round-trip byte-for-byte");
+ console.log("PASS: plain round-trip, AES-GCM round-trip, wrong-password rejection, checksum corruption detection, header/payload lengths, RGB pixel-stream round-trip.");
 })().catch(e=>{console.error(e);process.exit(1);});

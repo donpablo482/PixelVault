@@ -72,3 +72,10 @@ There are no external network requests in the app. Image processing, encryption 
 ## Logic test (Node.js)
 
 Run `node tests/format.test.cjs` to exercise the PVLT header, unencrypted round-trip, AES-GCM round-trip, wrong-password rejection and checksum corruption detection. This tests the format/crypto primitives; browser canvas PNG encoding, Android Brave installation and service-worker offline behavior still require a real browser/device test.
+
+
+## Integrity check before download
+
+The encoder now reloads the PNG it has just created, reads the RGB byte stream back from the image, and compares every stored byte with the original encoded stream. It also verifies the embedded image SHA-256 value before enabling the download result. If the browser changes any pixel during PNG creation, the app stops and reports the failing byte instead of offering a broken file.
+
+The service-worker cache was bumped to `pixelvault-shell-v2` so an existing installed PWA can replace its older cached app shell on its next successful update.

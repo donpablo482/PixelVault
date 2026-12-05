@@ -48,6 +48,28 @@ function bytesToPng(bytes){
   ctx.putImageData(imageData,0,0);
   return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve({blob,canvas,width,height}):reject(new Error("Could not create the PNG file.")),"image/png"));
 }
+// Read the exact RGB byte stream back from a PNG image using the same layout as the decoder.
+async function readPngRgbBytes(blob, byteLength){
+  const img=await loadImage(blob);
+  const canvas=document.createElement("canvas");canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
+  const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(img,0,0);
+  const rgba=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+  if(byteLength>canvas.width*canvas.height*3)throw new Error("PNG self-check failed: stored data exceeds image capacity.");
+  const bytes=new Uint8Array(byteLength);
+  for(let i=0;i<byteLength;i++){const pixel=Math.floor(i/3),channel=i%3;bytes[i]=rgba[pixel*4+channel];}
+  return {bytes,width:canvas.width,height:canvas.height};
+}
+async function verifyPngBeforeDownload(blob, expectedBytes, originalImageBytes){
+  const check=await readPngRgbBytes(blob,expectedBytes.length);
+  for(let i=0;i<expectedBytes.length;i++){
+    if(check.bytes[i]!==expectedBytes[i])throw new Error(`PNG self-check failed at byte ${i}. The file was not offered for download; please try again.`);
+  }
+  const expectedHash=await sha256(originalImageBytes);
+  if(!expectedHash.every((v,i)=>check.bytes[48+i]===v)){
+    throw new Error("PNG self-check failed: the embedded image checksum does not match. No file was downloaded.");
+  }
+  return check;
+}
 async function pngToBytes(file){
   if(file.type!=="image/png"&&!file.name.toLowerCase().endsWith(".png"))throw new Error("Please select a PNG file.");
   const img=await loadImage(file);
@@ -82,7 +104,7 @@ async function recoverPayload(parsed,password){
     }catch(e){throw new Error("Wrong password or damaged encrypted data. Please check the password and try again.");}
   }else if(parsed.iterations!==0)throw new Error("Invalid unencrypted file header.");
   const expected=parsed.header.slice(48,80),actual=await sha256(imageBytes);
-  if(!expected.every((v,i)=>v===actual[i]))throw new Error("Checksum mismatch. The PNG may have been modified or corrupted.");
+  if(!expected.every((v,i)=>v===actual[i]))throw new Error("Checksum mismatch: the embedded image bytes do not match the SHA-256 value stored in the header. The PNG may have been re-saved, altered, or damaged after encoding.");
   return imageBytes;
 }
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
@@ -103,11 +125,13 @@ $("encodeButton").addEventListener("click",async()=>{
     if(!crypto.subtle)throw new Error("Secure cryptography is unavailable. Open PixelVault over HTTPS (or localhost).");
     const image=await imageToJpeg(selectedImage);setStatus("encodeStatus","Building protected pixel payload…");
     const data=await makePayload(image.bytes,password);setStatus("encodeStatus","Drawing lossless PNG…");
-    const result=await bytesToPng(data);encodedBlob=result.blob;
+    const result=await bytesToPng(data);setStatus("encodeStatus","Verifying the saved PNG pixel data…");
+    await verifyPngBeforeDownload(result.blob,data,image.bytes);
+    encodedBlob=result.blob;
     const ctx=$("encodedPreview").getContext("2d");$("encodedPreview").width=Math.min(result.width,512);$("encodedPreview").height=Math.max(1,Math.round(result.height*Math.min(1,512/result.width)));
     ctx.imageSmoothingEnabled=false;ctx.drawImage(result.canvas,0,0,$("encodedPreview").width,$("encodedPreview").height);
     $("encodedMeta").innerHTML=`<div class="meta-item"><small>Pattern size</small><strong>${result.width} × ${result.height} px</strong></div><div class="meta-item"><small>PNG file size</small><strong>${fmtBytes(result.blob.size)}</strong></div><div class="meta-item"><small>Image payload</small><strong>${fmtBytes(image.bytes.length)}</strong></div><div class="meta-item"><small>Protection</small><strong>${password?"AES-256-GCM":"None"}</strong></div>`;
-    $("encodeResult").classList.remove("hidden");setStatus("encodeStatus","Encoding complete. Save the PNG to keep your PixelVault file.","good");
+    $("encodeResult").classList.remove("hidden");setStatus("encodeStatus","Encoding complete. PNG pixel data and checksum verified. Save this file to keep your PixelVault data.","good");
   }catch(err){setStatus("encodeStatus",err.message||"Encoding failed.","error");}
   finally{button.disabled=!selectedImage;button.innerHTML="<span>✦</span> Create PixelVault PNG";}
 });
