@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#090d18">
+  <meta name="description" content="Private, offline image-to-pixel vault. Encode and recover images locally.">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="stylesheet" href="./styles.css">
+  <title>PixelVault — Private visual storage</title>
+</head>
+<body>
+  <div class="ambient ambient-a"></div><div class="ambient ambient-b"></div>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="PixelVault home"><span class="brand-mark">P</span><span>Pixel<span class="brand-accent">Vault</span></span></a>
+    <span class="local-pill"><i></i> ON-DEVICE ONLY</span>
+  </header>
+  <main class="shell">
+    <section class="hero">
+      <div class="eyebrow"><span class="spark"></span> YOUR IMAGES, IN PIXELS</div>
+      <h1>Hide in plain <span>sight.</span></h1>
+      <p class="hero-copy">Turn an image into a colourful PNG data pattern. Bring it back whenever you need it. Your files never leave this device.</p>
+    </section>
+    <nav class="tabs" aria-label="Main sections">
+      <button class="tab active" data-tab="encode"> <span>↗</span> Encode</button>
+      <button class="tab" data-tab="decode"><span>▦</span> Decode</button>
+      <button class="tab" data-tab="about"><span>ⓘ</span> About</button>
+    </nav>
+
+    <section id="encode" class="panel active">
+      <div class="section-heading"><div><div class="eyebrow">01 / CREATE A PIXEL FILE</div><h2>Encode an image</h2></div><span class="step-chip">PNG OUTPUT</span></div>
+      <label class="dropzone" for="encodeFile" id="encodeDrop">
+        <input id="encodeFile" type="file" accept="image/*">
+        <span class="upload-icon">↑</span><strong>Choose an image</strong><span>Tap to browse your device</span><small>JPG, PNG, WebP and other browser-supported images</small>
+      </label>
+      <div id="encodePreviewWrap" class="preview-wrap hidden">
+        <div class="preview-head"><strong>Selected image</strong><button class="text-button" id="clearEncode">Remove</button></div>
+        <img id="encodePreview" alt="Selected image preview">
+        <div id="sourceMeta" class="meta-line"></div>
+      </div>
+      <div class="options-card">
+        <div class="option-row"><div><strong>Password protection</strong><p>Encrypt the image data with AES-256-GCM</p></div><label class="switch"><input id="passwordToggle" type="checkbox"><span></span></label></div>
+        <div id="passwordFields" class="password-fields hidden">
+          <label for="encodePassword">Create password</label><input id="encodePassword" type="password" autocomplete="new-password" placeholder="At least 8 characters">
+          <label for="encodePassword2">Confirm password</label><input id="encodePassword2" type="password" autocomplete="new-password" placeholder="Enter it again">
+          <p class="hint">Your password is never saved. If you lose it, the protected image cannot be recovered.</p>
+        </div>
+      </div>
+      <button id="encodeButton" class="primary-button" disabled><span>✦</span> Create PixelVault PNG</button>
+      <div id="encodeStatus" class="status" role="status" aria-live="polite"></div>
+      <div id="encodeResult" class="result-card hidden">
+        <div class="success-title">✓ PixelVault file created</div>
+        <canvas id="encodedPreview" aria-label="Encoded pixel pattern preview"></canvas>
+        <div id="encodedMeta" class="meta-grid"></div>
+        <button id="downloadPng" class="secondary-button">↓ Save PNG to device</button>
+      </div>
+    </section>
+
+    <section id="decode" class="panel">
+      <div class="section-heading"><div><div class="eyebrow">02 / RESTORE YOUR IMAGE</div><h2>Decode a PNG</h2></div><span class="step-chip">IMAGE INPUT</span></div>
+      <label class="dropzone" for="decodeFile" id="decodeDrop">
+        <input id="decodeFile" type="file" accept="image/png,.png">
+        <span class="upload-icon">▦</span><strong>Choose a PixelVault PNG</strong><span>Select a PNG created by PixelVault</span><small>Do not resize, edit, screenshot or recompress the file</small>
+      </label>
+      <div id="decodePasswordWrap" class="password-fields hidden">
+        <label for="decodePassword">This file is password-protected</label>
+        <input id="decodePassword" type="password" autocomplete="current-password" placeholder="Enter the password">
+      </div>
+      <button id="decodeButton" class="primary-button" disabled><span>⌕</span> Recover original image</button>
+      <div id="decodeStatus" class="status" role="status" aria-live="polite"></div>
+      <div id="decodeResult" class="result-card hidden">
+        <div class="success-title">✓ Image recovered successfully</div>
+        <img id="recoveredPreview" alt="Recovered image preview">
+        <div id="recoveredMeta" class="meta-line"></div>
+        <button id="downloadImage" class="secondary-button">↓ Save recovered image</button>
+      </div>
+    </section>
+
+    <section id="about" class="panel">
+      <div class="section-heading"><div><div class="eyebrow">03 / KNOW YOUR FORMAT</div><h2>About PixelVault</h2></div></div>
+      <div class="about-card">
+        <div class="about-symbol">✳</div><h3>Pixels carry the payload.</h3>
+        <p>PixelVault stores the actual compressed image bytes in the RGB channel values of a lossless PNG. It is not a QR code, URL or cloud link. The PNG is the data container.</p>
+        <div class="about-rule"></div>
+        <h3>Privacy by design</h3><p>Image processing, hashing and optional encryption happen locally in your browser. There is no account, upload endpoint or analytics code.</p>
+        <h3>Keep the PNG intact</h3><p>Do not resize, crop, edit, screenshot or recompress a PixelVault PNG. Any change to its pixel values can corrupt the payload. Keep a backup of important files.</p>
+        <h3>Size and recovery limits</h3><p>The output PNG may be larger than the source image. The current format uses SHA-256 integrity checking, not error correction. It detects corruption but cannot repair damaged pixels.</p>
+        <h3>Format details</h3><p>PVLT v1 uses a fixed binary header, payload length, flags, random salt and IV for encrypted files, PBKDF2-HMAC-SHA256 key derivation, AES-256-GCM, and SHA-256 validation.</p>
+      </div>
+    </section>
+    <footer><span>PIXELVAULT <span class="brand-accent">v1.0</span></span><span>Private by design · Works offline after caching</span></footer>
+  </main>
+  <script src="./app.js"></script>
+</body>
+</html>
